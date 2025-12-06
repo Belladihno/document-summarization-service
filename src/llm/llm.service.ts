@@ -47,10 +47,20 @@ ${text.substring(0, 10000)} // Limit text length
         throw new Error('No response from LLM');
       }
 
+      // Extract JSON from markdown code block if present
+      let jsonString = content;
+      if (content.includes('```json')) {
+        const match = content.match(/```json\s*(\{[\s\S]*?\})\s*```/);
+        if (match) {
+          jsonString = match[1];
+        }
+      }
+
       // Parse JSON from response
-      const parsed = JSON.parse(content) as LlmResponse;
+      const parsed = JSON.parse(jsonString) as LlmResponse;
       return parsed;
     } catch (error: unknown) {
+      console.error('LLM request error:', error);
       const errorMessage =
         error instanceof Error ? error.message : 'LLM analysis failed';
       throw new Error(`LLM analysis failed: ${errorMessage}`);

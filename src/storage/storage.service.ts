@@ -49,7 +49,6 @@ export class StorageService {
       const url = `https://${storageConfig.bucket}.s3.${storageConfig.region}.amazonaws.com/${key}`;
       return { url, key };
     } else if (storageConfig.provider === 'minio' && this.minioClient) {
-      // Ensure bucket exists
       const bucketExists = await this.minioClient.bucketExists(
         storageConfig.bucket,
       );

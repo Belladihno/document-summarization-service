@@ -20,11 +20,6 @@ import { plainToInstance } from 'class-transformer';
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
-  /**
-   * Upload a document (PDF or DOCX, max 5MB)
-   * @param file The uploaded file
-   * @returns DocumentResponseDto
-   */
   @Post('upload')
   @UseInterceptors(FileInterceptor('file'))
   @UsePipes(FileValidationPipe)
@@ -37,11 +32,6 @@ export class DocumentsController {
     });
   }
 
-  /**
-   * Analyze a document by ID
-   * @param id Document ID
-   * @returns DocumentResponseDto
-   */
   @Post(':id/analyze')
   @HttpCode(HttpStatus.OK)
   async analyzeDocument(@Param('id') id: string): Promise<DocumentResponseDto> {
@@ -51,11 +41,6 @@ export class DocumentsController {
     });
   }
 
-  /**
-   * Get document by ID
-   * @param id Document ID
-   * @returns DocumentResponseDto
-   */
   @Get(':id')
   async getDocument(@Param('id') id: string): Promise<DocumentResponseDto> {
     const document = await this.documentsService.getDocumentById(id);
