@@ -24,6 +24,20 @@ export class DocumentsService {
     private readonly llmService: LlmService,
   ) {}
 
+  async uploadDocuments(files: UploadedFile[]): Promise<Document[]> {
+    const results: Document[] = [];
+    for (const file of files) {
+      try {
+        const document = await this.uploadDocument(file);
+        results.push(document);
+      } catch (error) {
+        this.logger.error(`Failed to upload file ${file.originalname}`, error);
+        // Continue with other files or decide to fail all
+      }
+    }
+    return results;
+  }
+
   async uploadDocument(file: UploadedFile): Promise<Document> {
     this.logger.log(`Starting upload for file: ${file.originalname}`);
 
@@ -54,6 +68,7 @@ export class DocumentsService {
         size: file.size,
         mimeType: file.mimetype,
         storageUrl: storageResult.url,
+        storageKey: storageResult.key,
         extractedText: extracted.text,
         status: DocumentStatus.UPLOADED,
       });
@@ -105,5 +120,66 @@ export class DocumentsService {
 
   async getDocumentById(id: string): Promise<Document | null> {
     return await this.documentRepository.findOne({ where: { id } });
+  }
+
+  async getAllDocuments(): Promise<Document[]> {
+    return await this.documentRepository.find({
+      order: { uploadDate: 'DESC' },
+    });
+  }
+
+  async deleteDocument(id: string): Promise<void> {
+    const document = await this.documentRepository.findOne({ where: { id } });
+    if (!document) {
+      throw new Error('Document not found');
+    }
+
+    // Delete from storage
+    let keyToDelete: string | null = document.storageKey;
+    if (!keyToDelete && document.storageUrl) {
+      // For legacy documents without storageKey, extract from URL
+      try {
+        const url = new URL(document.storageUrl);
+        const pathParts = url.pathname.split('/').filter(Boolean);
+        keyToDelete = pathParts[pathParts.length - 1] || null; // Last part is the key
+      } catch (error) {
+        this.logger.warn(
+          `Could not parse key from storageUrl: ${document.storageUrl}`,
+          error,
+        );
+      }
+    }
+    if (keyToDelete) {
+      await this.storageService.deleteFile(keyToDelete);
+    }
+
+    await this.documentRepository.delete(id);
+  }
+
+  async deleteAllDocuments(): Promise<void> {
+    const documents = await this.documentRepository.find();
+    for (const document of documents) {
+      let keyToDelete: string | null = document.storageKey;
+      if (!keyToDelete && document.storageUrl) {
+        try {
+          const url = new URL(document.storageUrl);
+          const pathParts = url.pathname.split('/').filter(Boolean);
+          keyToDelete = pathParts[pathParts.length - 1] || null;
+        } catch (error) {
+          this.logger.warn(
+            `Could not parse key from storageUrl: ${document.storageUrl}`,
+            error,
+          );
+        }
+      }
+      if (keyToDelete) {
+        try {
+          await this.storageService.deleteFile(keyToDelete);
+        } catch (error) {
+          this.logger.error(`Failed to delete file ${keyToDelete}`, error);
+        }
+      }
+    }
+    await this.documentRepository.clear();
   }
 }

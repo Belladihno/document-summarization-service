@@ -40,6 +40,9 @@ export class Document {
   @Column({ type: 'varchar', length: 500, nullable: true })
   storageUrl!: string | null;
 
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  storageKey!: string | null;
+
   @Column({ type: 'text', nullable: true })
   extractedText!: string | null;
 

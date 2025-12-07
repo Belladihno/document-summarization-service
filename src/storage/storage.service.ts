@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '../config/config.service';
 import { StorageResult, UploadedFile } from './storage.interface';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+} from '@aws-sdk/client-s3';
 import { Client as MinioClient } from 'minio';
 
 @Injectable()
@@ -65,8 +69,29 @@ export class StorageService {
           'Content-Type': file.mimetype,
         },
       );
-      const url = `${storageConfig.endpoint}:${storageConfig.port}/${storageConfig.bucket}/${key}`;
-      return { url, key };
+      // Generate presigned URL for download
+      const presignedUrl = await this.minioClient.presignedGetObject(
+        storageConfig.bucket,
+        key,
+        24 * 60 * 60, // 24 hours expiry
+      );
+      return { url: presignedUrl, key };
+    } else {
+      throw new Error('Storage provider not configured');
+    }
+  }
+
+  async deleteFile(key: string): Promise<void> {
+    const storageConfig = this.configService.storage;
+
+    if (storageConfig.provider === 's3' && this.s3Client) {
+      const command = new DeleteObjectCommand({
+        Bucket: storageConfig.bucket,
+        Key: key,
+      });
+      await this.s3Client.send(command);
+    } else if (storageConfig.provider === 'minio' && this.minioClient) {
+      await this.minioClient.removeObject(storageConfig.bucket, key);
     } else {
       throw new Error('Storage provider not configured');
     }

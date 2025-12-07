@@ -21,9 +21,20 @@ export class FileValidationPipe implements PipeTransform<
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/msword',
     ];
+    const allowedExtensions = ['pdf', 'docx', 'doc'];
+
+    // Check mimetype
     if (!allowedTypes.includes(f.mimetype)) {
       throw new FileValidationException(
         'Invalid file type. Only PDF and DOCX files are allowed.',
+      );
+    }
+
+    // Check file extension
+    const extension = f.originalname.split('.').pop()?.toLowerCase();
+    if (!extension || !allowedExtensions.includes(extension)) {
+      throw new FileValidationException(
+        'Invalid file extension. Only .pdf, .docx, and .doc files are allowed.',
       );
     }
 
